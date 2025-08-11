@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Operaciones 0–99 · Atrapa el número</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a33;
+      --accent: #8be9fd;
+      --good: #4ade80;
+      --bad: #ef4444;
+      --text: #eaf2ff;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Ubuntu, Cantarell, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+      background: radial-gradient(1200px 800px at 30% -10%, #11203f, #0b1020 60%) fixed;
+    }
+    .wrap { max-width: 1160px; margin: 16px auto; padding: 0 12px; }
+    .topbar {
+      display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px;
+      padding: 12px 16px; background: rgba(18,26,51,.7); border: 1px solid #1f2a4a; border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
+      backdrop-filter: blur(6px);
+    }
+    .problem { font-weight: 800; letter-spacing: .3px; font-size: clamp(18px, 3.2vw, 30px); }
+    .controls { display:flex; align-items:center; gap: 8px; }
+    .btn {
+      appearance: none; border: 0; cursor: pointer; padding: 10px 14px; border-radius: 10px; font-weight: 700;
+      color: #08111f; background: var(--accent);
+      box-shadow: 0 6px 14px rgba(139,233,253,.35), inset 0 1px 0 rgba(255,255,255,.4);
+    }
+    .btn.secondary{ background:#94a3b8; box-shadow: 0 6px 14px rgba(148,163,184,.35), inset 0 1px 0 rgba(255,255,255,.35);} 
+    .layout{ display:grid; grid-template-columns: 1fr 300px; gap: 14px; margin-top: 14px; }
+    .panel{ background: rgba(18,26,51,.7); border:1px solid #1f2a4a; border-radius: 14px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);}    
+    .sidebar h3{ margin: 6px 0 10px; font-size: 14px; color: var(--muted); font-weight: 700; letter-spacing:.4px; text-transform: uppercase; }
+    .stat{ display:flex; justify-content: space-between; align-items:center; padding: 8px 10px; background: #0e1630; border:1px solid #1a2650; border-radius: 10px; margin-bottom:8px; }
+    .stat b{ font-size: 20px; letter-spacing:.3px; }
+    .hint{ font-size: 13px; color: var(--muted); line-height: 1.45; }
+    canvas{ display:block; width:100%; height:auto; border-radius:14px; background: linear-gradient(180deg, #0c142b, #0a0f21 60%);
+      border:1px solid #1f2a4a; box-shadow: inset 0 0 60px rgba(14,24,60,.8);
+    }
+    .pill{ display:inline-flex; align-items:center; gap:8px; background:#0e1630; border:1px solid #1a2650; color:var(--muted); padding:6px 10px; border-radius:999px; font-size:12px; }
+    .kbd{ display:inline-grid; place-items:center; min-width:22px; height:22px; padding:0 6px; border-radius:6px; background:#0b1328; border:1px solid #1f2a4a; color:#cbd5e1; font-weight:700; }
+    .overlay{ position:absolute; inset:0; display:none; place-items:center; background: rgba(6,10,24,.6); border-radius:14px; }
+    .overlay.show{ display:grid; }
+    .card{ background:#0d1530; border:1px solid #263567; border-radius:14px; padding:20px; box-shadow: 0 30px 60px rgba(0,0,0,.5); text-align:center; max-width: 520px; }
+    .card h2{ margin:0 0 6px; }
+    .row{ display:flex; gap:8px; justify-content:center; margin-top:10px; flex-wrap: wrap; }
+    .grid{ display:grid; gap:8px; }
+    label.opt{ display:flex; align-items:center; gap:8px; padding:6px 8px; border:1px solid #1a2650; border-radius:10px; background:#0e1630; }
+    .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+    select, input[type="checkbox"] { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar panel">
+      <div class="problem" id="problemText">—</div>
+      <div class="controls">
+        <button id="btnStart" class="btn">Empezar</button>
+        <button id="btnPause" class="btn secondary" disabled>Pausa</button>
+        <button id="btnRestart" class="btn secondary" disabled>Reiniciar</button>
+        <button id="btnMute" class="btn secondary">🔊 Sonido</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="panel" style="position:relative">
+        <canvas id="game" width="760" height="520" aria-label="Zona de juego"></canvas>
+        <div id="overlay" class="overlay">
+          <div class="card">
+            <h2 id="overlayTitle">Listo para jugar</h2>
+            <p id="overlayMsg" style="color:#cbd5e1;margin:0 0 6px;">Mueve la nave con <span class="pill"><span class="kbd">◀</span><span class="kbd">▶</span></span> o <span class="pill">A / D</span> y atrapa el resultado correcto.</p>
+            <div class="row" id="overlayButtons">
+              <button class="btn" id="overlayPlay">Jugar</button>
+              <button class="btn secondary" id="overlayNext" style="display:none">Siguiente</button>
+              <button class="btn secondary" id="overlayClose">Cerrar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel sidebar">
+        <h3>Marcador</h3>
+        <div class="stat"><span>Puntos</span><b id="score">0</b></div>
+        <div class="stat"><span>Vidas</span><b id="lives">3</b></div>
+        <div class="stat"><span>Dificultad</span><b id="diffLabel">3/5</b></div>
+
+        <h3>Opciones</h3>
+        <div class="grid" style="grid-template-columns: 1fr 1fr; align-items:center;">
+          <label>Velocidad</label>
+          <select id="difficulty">
+            <option value="1">1 · Muy fácil</option>
+            <option value="2">2 · Fácil</option>
+            <option value="3" selected>3 · Medio</option>
+            <option value="4">4 · Difícil</option>
+            <option value="5">5 · Experto (actual)</option>
+          </select>
+          <div style="grid-column: 1 / -1; height: 4px;"></div>
+          <label class="opt"><input type="checkbox" id="opPlus" checked> Suma (+)</label>
+          <label class="opt"><input type="checkbox" id="opMinus" checked> Resta (−)</label>
+          <label class="opt"><input type="checkbox" id="opTimes"> Multiplicación (×)</label>
+          <label class="opt"><input type="checkbox" id="opDivide"> División (÷)</label>
+        </div>
+
+        <h3>Cómo jugar</h3>
+        <p class="hint">El resultado de cada operación siempre será de dos dígitos como máximo (≤99). Atrapa el número correcto; si fallas, se mostrará la respuesta correcta.</p>
+
+        <h3>Pruebas</h3>
+        <div class="stat"><span>Auto-tests</span><b id="testsStatus">—</b></div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+  // ====== Utilidades de audio (WebAudio, sin assets) ======
+  class Sound {
+    constructor(){
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+      this.muted = false;
+      const resume = () => { if (this.ctx.state === 'suspended') this.ctx.resume(); window.removeEventListener('touchend', resume); window.removeEventListener('click', resume); };
+      window.addEventListener('touchend', resume, { once: true });
+      window.addEventListener('click', resume, { once: true });
+    }
+    beep({ freq=440, duration=120, type='sine', gain=0.08 }={}){
+      if(this.muted) return;
+      const t0 = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = type; osc.frequency.setValueAtTime(freq, t0);
+      g.gain.value = gain; g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration/1000);
+      osc.connect(g).connect(this.ctx.destination);
+      osc.start(t0); osc.stop(t0 + duration/1000);
+    }
+    good(){ this.beep({freq:660, duration:140, type:'triangle', gain:0.12}); }
+    bad(){ this.beep({freq:180, duration:220, type:'sawtooth', gain:0.12}); }
+    tick(){ this.beep({freq:520, duration:60, type:'square', gain:0.06}); }
+  }
+
+  // ====== Juego ======
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+  const baseW = canvas.width, baseH = canvas.height;
+  canvas.width = baseW * DPR; canvas.height = baseH * DPR; canvas.style.width = baseW + 'px'; canvas.style.height = baseH + 'px';
+  ctx.scale(DPR, DPR);
+
+  const UI = {
+    problem: document.getElementById('problemText'),
+    score: document.getElementById('score'),
+    lives: document.getElementById('lives'),
+    diffLabel: document.getElementById('diffLabel'),
+    btnStart: document.getElementById('btnStart'),
+    btnPause: document.getElementById('btnPause'),
+    btnRestart: document.getElementById('btnRestart'),
+    btnMute: document.getElementById('btnMute'),
+    overlay: document.getElementById('overlay'),
+    overlayPlay: document.getElementById('overlayPlay'),
+    overlayNext: document.getElementById('overlayNext'),
+    overlayClose: document.getElementById('overlayClose'),
+    overlayTitle: document.getElementById('overlayTitle'),
+    overlayMsg: document.getElementById('overlayMsg'),
+    testsStatus: document.getElementById('testsStatus'),
+    ops: {
+      plus: document.getElementById('opPlus'),
+      minus: document.getElementById('opMinus'),
+      times: document.getElementById('opTimes'),
+      divide: document.getElementById('opDivide'),
+    },
+    difficulty: document.getElementById('difficulty'),
+  };
+
+  const sound = new Sound();
+
+  const config = {
+    difficulty: 3, // 1..5 (5 = más rápido)
+    speedByDifficulty: [0.55, 0.75, 1.0, 1.25, 1.5], // 5≈velocidad original
+    ops: { '+': true, '-': true, '*': false, '/': false },
+  };
+
+  const state = {
+    running: false,
+    paused: false,
+    score: 0,
+    lives: 3,
+    round: 1,
+    player: null,
+    current: { a: 0, b: 0, op: '+', answer: 0 },
+    items: [],
+    roundActive: false,
+    lastWrong: null,
+  };
+
+  function ensurePlayer(){
+    if(!state.player){ state.player = { x: baseW/2, y: baseH-42, w: 80, h: 20, vx: 0, maxV: 6.2 }; }
+    return state.player;
+  }
+  // Inicializamos jugador lo antes posible para evitar accesos nulos en punteros tempranos
+  ensurePlayer();
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+  function centerPlayer(){
+    const p = ensurePlayer();
+    p.x = baseW/2; p.y = baseH - 42; p.vx = 0;
+  }
+
+  function opSymbol(op){ return op==='*' ? '×' : op==='/' ? '÷' : op; }
+
+  function pickOp(){
+    const list = Object.entries(config.ops).filter(([,on])=>on).map(([k])=>k);
+    if(list.length === 0){ config.ops['+'] = true; UI.ops.plus.checked = true; return '+'; }
+    return list[randInt(0, list.length-1)];
+  }
+
+  function newProblem(){
+    const op = pickOp();
+    let a=0,b=0,answer=0;
+    if(op === '+'){
+      a = randInt(0,99); b = randInt(0, 99 - a); answer = a + b;
+    } else if(op === '-'){
+      a = randInt(0,99); b = randInt(0,a); answer = a - b; // no negativos
+    } else if(op === '*'){
+      // producto <=99
+      a = randInt(0,99);
+      const maxB = a === 0 ? 99 : Math.floor(99 / a);
+      b = randInt(0, Math.max(0, maxB));
+      answer = a * b;
+    } else if(op === '/'){
+      // división exacta, resultado <=99, sin divisor 0
+      const divisor = randInt(1, 9); // mantener números amigables
+      const maxQ = Math.floor(99 / divisor);
+      const q = randInt(0, maxQ);
+      a = q * divisor; b = divisor; answer = q;
+    }
+    state.current = { a, b, op, answer };
+    UI.problem.textContent = `${a} ${opSymbol(op)} ${b} = ?`;
+    state.roundActive = true;
+  }
+
+  function generateItems(){
+    const correct = state.current.answer;
+    const count = 5;
+    const xs = []; state.items.length = 0;
+    const used = new Set([correct]);
+    const speedScale = config.speedByDifficulty[config.difficulty-1];
+    const correctIndex = randInt(0, count-1);
+    for(let i=0;i<count;i++){
+      let val;
+      if(i === correctIndex) val = correct; else {
+        do { val = randInt(0, 99); } while(used.has(val)); used.add(val);
+      }
+      let x, tries=0; do { x = randInt(30, baseW-60); tries++; } while(xs.some(px=>Math.abs(px-x)<70) && tries<20);
+      xs.push(x);
+      const base = 1.2 + Math.random()*0.7; // velocidad base del juego original
+      const speed = base * speedScale; // ajustada por dificultad
+      state.items.push({ value: val, x, y: -randInt(20, 120), w: 48, h: 36, speed });
+    }
+    sound.tick();
+  }
+
+  function resetGame(){
+    state.running = false; state.paused = false; state.roundActive = false;
+    state.score = 0; UI.score.textContent = '0';
+    state.lives = 3; UI.lives.textContent = '3';
+    state.round = 1; state.items.length = 0; state.lastWrong = null;
+    dragging = false; keys.clear();
+    centerPlayer();
+    newProblem();
+    generateItems();
+    UI.btnPause.textContent = 'Pausa';
+    // asegurar estado del overlay y sus botones
+    UI.overlay.classList.remove('show');
+    UI.overlayPlay.style.display = 'none';
+    UI.overlayNext.style.display = 'none';
+  }
+
+  function gameOver(){
+    state.running = false;
+    UI.overlayTitle.textContent = 'Juego terminado';
+    UI.overlayMsg.innerHTML = `Puntaje final: <b>${state.score}</b>`;
+    UI.overlayNext.style.display = 'none';
+    UI.overlayPlay.style.display = 'inline-block';
+    UI.overlay.classList.add('show');
+  }
+
+  // ====== Entrada ======
+  const keys = new Set();
+  window.addEventListener('keydown', (e)=>{
+    if(['ArrowLeft','ArrowRight','KeyA','KeyD','KeyP','Space','Enter'].includes(e.code)) e.preventDefault();
+    if(e.code==='ArrowLeft' || e.code==='KeyA') keys.add('left');
+    if(e.code==='ArrowRight' || e.code==='KeyD') keys.add('right');
+    if(e.code==='KeyP'){ togglePause(); }
+  });
+  window.addEventListener('keyup', (e)=>{
+    if(e.code==='ArrowLeft' || e.code==='KeyA') keys.delete('left');
+    if(e.code==='ArrowRight' || e.code==='KeyD') keys.delete('right');
+  });
+
+  let dragging = false;
+  function safeClientX(e){
+    if(!e) return null;
+    if(typeof e.clientX === 'number') return e.clientX;
+    if(e.touches && e.touches[0] && typeof e.touches[0].clientX === 'number') return e.touches[0].clientX;
+    if(typeof e.pageX === 'number') return e.pageX; // fallback
+    return null;
+  }
+  canvas.addEventListener('pointerdown', (e)=>{ dragging = true; moveToPointer(e); });
+  window.addEventListener('pointerup', ()=> dragging=false);
+  canvas.addEventListener('pointermove', (e)=>{ if(dragging) moveToPointer(e); });
+  function moveToPointer(e){
+    const cx = safeClientX(e);
+    if(cx === null) return; // evento no válido, salir seguro
+    const p = ensurePlayer();
+    const rect = canvas.getBoundingClientRect();
+    const x = (cx - rect.left) * (baseW / rect.width);
+    p.x = clamp(x, p.w/2, baseW - p.w/2);
+  }
+  window.__test_moveToPointer = moveToPointer;
+
+  // ====== Lógica ======
+  function update(){
+    if(!state.running || state.paused) return;
+    const p = ensurePlayer();
+    p.vx = 0; if(keys.has('left')) p.vx -= p.maxV; if(keys.has('right')) p.vx += p.maxV;
+    p.x = clamp(p.x + p.vx, p.w/2, baseW - p.w/2);
+
+    for(const it of state.items){ it.y += it.speed; }
+
+    for(let i=state.items.length-1; i>=0; i--){
+      const it = state.items[i];
+      if(hit(it, p)){
+        handleCatch(it);
+        state.items.splice(i,1);
+      } else if(it.y > baseH + 40){
+        if(it.value === state.current.answer){
+          loseLife('¡Dejaste caer el resultado correcto!');
+        }
+        state.items.splice(i,1);
+      }
+    }
+  }
+
+  function hit(a, p){
+    if(!a || !p) return false;
+    const ax=a.x - a.w/2, ay=a.y - a.h/2, aw=a.w, ah=a.h;
+    const px=p.x - p.w/2, py=p.y - p.h/2, pw=p.w, ph=p.h;
+    return ax < px + pw && ax + aw > px && ay < py + ph && ay + ah > py;
+  }
+
+  function showRoundEndOverlay(title, detail){
+    UI.overlayTitle.textContent = title;
+    UI.overlayMsg.innerHTML = detail;
+    UI.overlayPlay.style.display = 'none';
+    UI.overlayNext.style.display = 'inline-block';
+    UI.overlay.classList.add('show');
+  }
+
+  function handleCatch(it){
+    if(it.value === state.current.answer){
+      state.score += 1; UI.score.textContent = state.score;
+      sound.good();
+      state.items.length = 0; state.roundActive = false;
+      showRoundEndOverlay('¡Correcto!', `Respuesta: <b>${state.current.answer}</b>`);
+    } else {
+      state.lastWrong = it.value;
+      loseLife('¡Ese no es el resultado!');
+    }
+  }
+
+  function loseLife(msg){
+    state.lives -= 1; UI.lives.textContent = state.lives;
+    sound.bad();
+    const correct = state.current.answer;
+    state.items.length = 0; state.roundActive = false;
+    if(state.lives <= 0){ gameOver(); return; }
+    showRoundEndOverlay('Intento fallido', `${msg}<br/>Respuesta correcta: <b>${correct}</b>${state.lastWrong!==null?`<br/>Elegiste: <b>${state.lastWrong}</b>`:''}`);
+  }
+
+  // ====== Dibujo ======
+  let flashT = 0, flashMsg = '', flashColor = '#ffffff';
+  function flashMessage(msg, kind='info'){ flashMsg = msg; flashColor = kind==='bad' ? '#ef4444' : '#4ade80'; flashT = performance.now(); }
+
+  function draw(){
+    ctx.clearRect(0,0,baseW,baseH);
+    ctx.save(); ctx.globalAlpha = 0.15; for(let i=0;i<40;i++){ const x=(i*97 % baseW), y=(i*53 % baseH); ctx.fillStyle = '#9fb3ff'; ctx.fillRect(x,y,2,2);} ctx.restore();
+    for(const it of state.items){ drawChip(it); }
+    const p = ensurePlayer();
+    if(p) drawShip(p);
+    if(flashMsg){ const t = performance.now() - flashT; const alpha = Math.max(0, 1 - t/900); if(alpha <= 0){ flashMsg=''; } else { ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = flashColor; ctx.font = 'bold 20px ui-sans-serif, system-ui'; ctx.textAlign='center'; ctx.fillText(flashMsg, baseW/2, 40); ctx.restore(); } }
+  }
+
+  function drawChip(it){
+    const r = 10; ctx.save(); ctx.translate(it.x, it.y);
+    ctx.fillStyle = '#12224d'; roundRect(-it.w/2, -it.h/2, it.w, it.h, r); ctx.fill();
+    ctx.strokeStyle = '#3556a7'; ctx.lineWidth = 2; roundRect(-it.w/2, -it.h/2, it.w, it.h, r); ctx.stroke();
+    ctx.fillStyle = '#eaf2ff'; ctx.font = 'bold 20px ui-sans-serif, system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(String(it.value), 0, 1); ctx.restore();
+  }
+
+  function drawShip(p){
+    const {x,y,w,h} = p; ctx.save(); ctx.translate(x,y);
+    const grad = ctx.createLinearGradient(0,-h/2,0,h/2); grad.addColorStop(0, '#1a2d66'); grad.addColorStop(1, '#0c1a42');
+    ctx.fillStyle = grad; roundRect(-w/2,-h/2,w,h,10); ctx.fill();
+    ctx.strokeStyle = '#4e74d1'; ctx.lineWidth = 2; roundRect(-w/2,-h/2,w,h,10); ctx.stroke();
+    ctx.fillStyle = 'rgba(139,233,253,.35)'; ctx.beginPath(); ctx.ellipse(0,-h/2,18,10,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(74,222,128,.35)'; ctx.fillRect(-w/6, h/2-2, w/3, 2); ctx.restore();
+  }
+
+  function roundRect(x, y, w, h, r){
+    const rr = Math.min(r, w/2, h/2); ctx.beginPath(); ctx.moveTo(x+rr, y); ctx.arcTo(x+w,y,x+w,y+h,rr); ctx.arcTo(x+w,y+h,x,y+h,rr); ctx.arcTo(x,y+h,x,y,rr); ctx.arcTo(x,y,x+w,y,rr); ctx.closePath();
+  }
+
+  // ====== Bucle principal ======
+  function loop(){ update(); draw(); requestAnimationFrame(loop); }
+  requestAnimationFrame(loop);
+
+  // ====== Controles de UI ======
+  UI.btnStart.addEventListener('click', ()=>{ startGame(); });
+  UI.btnPause.addEventListener('click', ()=>{ togglePause(); });
+  UI.btnRestart.addEventListener('click', ()=>{ if(!state.running){ UI.overlay.classList.remove('show'); } startGame(); });
+  UI.btnMute.addEventListener('click', ()=>{ sound.muted = !sound.muted; UI.btnMute.textContent = sound.muted ? '🔇 Silencio' : '🔊 Sonido'; });
+  UI.overlayPlay.addEventListener('click', ()=>{ UI.overlay.classList.remove('show'); startGame(); });
+  UI.overlayNext.addEventListener('click', ()=>{ nextRound(); });
+  UI.overlayClose.addEventListener('click', ()=>{ UI.overlay.classList.remove('show'); });
+
+  function startGame(){
+    resetGame();
+    state.running = true; state.paused = false;
+    UI.btnPause.disabled = false; UI.btnRestart.disabled = false;
+    // Asegurar overlay realmente fuera de escena y sin botones visibles
+    UI.overlay.classList.remove('show');
+    UI.overlayPlay.style.display = 'none';
+    UI.overlayNext.style.display = 'none';
+  }
+  function togglePause(){ if(!state.running) return; state.paused = !state.paused; UI.btnPause.textContent = state.paused ? 'Reanudar' : 'Pausa'; if(state.paused){ UI.overlayTitle.textContent='Pausa'; UI.overlayMsg.textContent='Pulsa “Reanudar” o la tecla P para continuar.'; UI.overlayPlay.style.display='none'; UI.overlayNext.style.display='none'; UI.overlay.classList.add('show'); } else { UI.overlay.classList.remove('show'); } }
+  function nextRound(){
+    if(!state.running){ startGame(); return; }
+    // ocultar overlay y sus botones antes de preparar la ronda
+    UI.overlay.classList.remove('show');
+    UI.overlayPlay.style.display = 'none';
+    UI.overlayNext.style.display = 'none';
+    state.round++; state.lastWrong = null; state.roundActive = false;
+    state.items.length = 0;
+    newProblem();
+    generateItems();
+  }
+
+  // Mostrar overlay inicial
+  UI.overlay.classList.add('show');
+  UI.diffLabel.textContent = `${config.difficulty}/5`;
+
+  // Eventos de opciones
+  UI.difficulty.addEventListener('change', ()=>{ config.difficulty = parseInt(UI.difficulty.value,10); UI.diffLabel.textContent = `${config.difficulty}/5`; flashMessage('Dificultad actualizada'); });
+  const onOpsChange = ()=>{ config.ops = { '+': UI.ops.plus.checked, '-': UI.ops.minus.checked, '*': UI.ops.times.checked, '/': UI.ops.divide.checked }; flashMessage('Operaciones actualizadas'); };
+  UI.ops.plus.addEventListener('change', onOpsChange);
+  UI.ops.minus.addEventListener('change', onOpsChange);
+  UI.ops.times.addEventListener('change', onOpsChange);
+  UI.ops.divide.addEventListener('change', onOpsChange);
+
+  // ====== Auto-tests (no afectan el juego) ======
+  function runTests(){
+    let fails = 0; const assert = (cond, msg) => { if(!cond){ console.error('❌', msg); fails++; } else { console.log('✅', msg); } };
+
+    // T1: player seguro antes de iniciar
+    try{ const rect = canvas.getBoundingClientRect(); state.player = null; window.__test_moveToPointer({ clientX: rect.left + 123 }); assert(!!state.player && typeof state.player.x==='number', 'moveToPointer inicializa jugador'); }catch(e){ assert(false, 'moveToPointer lanzó'); }
+
+    // T2: problemas generan resultado <=99 y propiedades correctas por operación
+    const originalOps = { ...config.ops };
+    config.ops = { '+': true, '-': true, '*': true, '/': true };
+    for(let i=0;i<400;i++){
+      newProblem(); const {a,b,op,answer} = state.current; assert(answer >= 0 && answer <= 99, `Respuesta <=99 (${a}${op}${b}=${answer})`);
+      if(op==='-'){ assert(a-b===answer && answer>=0, 'Resta no negativa y correcta'); }
+      if(op==='*'){ assert(a*b===answer && answer<=99, 'Multiplicación correcta y <=99'); }
+      if(op==='/'){ assert(b!==0 && a % b === 0 && a/b===answer, 'División exacta y sin divisor 0'); }
+      if(op==='+'){ assert(a+b===answer && answer<=99, 'Suma correcta y <=99'); }
+    }
+    config.ops = originalOps;
+
+    // T3: generateItems crea 5 únicos con 1 correcto
+    newProblem(); generateItems(); const values = state.items.map(it=>it.value); const uniques = new Set(values); const correctCount = values.filter(v=>v===state.current.answer).length; assert(state.items.length===5, '5 ítems'); assert(uniques.size===5, 'Valores únicos'); assert(correctCount===1, 'Un correcto');
+
+    // T4: nextRound no lanza cuando juego no está corriendo (debe iniciar)
+    try{ state.running = false; nextRound(); assert(state.running, 'nextRound inicia juego si no estaba corriendo'); }catch(e){ assert(false, 'nextRound lanzó en estado detenido'); }
+
+    // T5: dificultad ordenada (velocidad monótona creciente)
+    const speeds = [1,2,3,4,5].map(i=>config.speedByDifficulty[i-1]);
+    for(let i=1;i<speeds.length;i++){ assert(speeds[i] > speeds[i-1], 'speedByDifficulty es estrictamente creciente'); }
+
+    // T6: moveToPointer ignora eventos sin clientX válido
+    try{ window.__test_moveToPointer({}); assert(true, 'moveToPointer ignora evento inválido'); }catch(e){ assert(false, 'moveToPointer no manejó evento inválido'); }
+
+    // T7: startGame reinicia nave, items y UI correctamente
+    try{
+      state.running = true; state.paused = false; state.items = [{x:100,y:300,w:10,h:10,value:1,speed:0.5}]; ensurePlayer(); state.player.x = 200; state.player.vx = 3; UI.overlay.classList.add('show');
+      startGame();
+      const p = ensurePlayer();
+      assert(state.items.length===5 && state.items.every(it=>it.y<=0), 'startGame genera ítems nuevos arriba');
+      assert(Math.abs(p.x - baseW/2) < 1 && Math.abs(p.y - (baseH-42)) < 1 && p.vx===0, 'startGame centra la nave y detiene velocidad');
+      assert(!UI.overlay.classList.contains('show'), 'overlay oculto tras startGame');
+    }catch(e){ assert(false, 'startGame no reinició correctamente'); }
+
+    // T8: nextRound repuebla ítems y avanza ronda sin cambiar nave
+    try{
+      const pBefore = ensurePlayer(); const xBefore = pBefore.x; const roundBefore = state.round;
+      nextRound();
+      assert(state.round === roundBefore + 1, 'nextRound incrementa ronda');
+      assert(state.items.length===5 && state.items.every(it=>it.y<=0), 'nextRound genera ítems nuevos arriba');
+      assert(ensurePlayer().x === xBefore, 'nextRound mantiene posición de la nave');
+    }catch(e){ assert(false, 'nextRound falló en repoblar ítems/avanzar'); }
+
+    // T9: moveToPointer acepta formato touch (touches[])
+    try{
+      const rect = canvas.getBoundingClientRect();
+      window.__test_moveToPointer({ touches: [{ clientX: rect.left + 200 }] });
+      assert(true, 'moveToPointer soporta evento touch');
+    }catch(e){ assert(false, 'moveToPointer no soportó touch'); }
+
+    // T10: Reiniciar mientras se arrastra cancela arrastre y repuebla ítems
+    try{
+      dragging = true; // simular arrastre activo
+      UI.overlay.classList.add('show');
+      startGame();
+      assert(dragging === false, 'startGame cancela arrastre activo');
+      assert(state.items.length===5, 'startGame repuebla ítems');
+    }catch(e){ assert(false, 'startGame no canceló arrastre / no repobló'); }
+
+    // T11: Reiniciar elimina overlay y botones del overlay
+    try{
+      state.running = true; state.paused = true; UI.overlay.classList.add('show');
+      startGame();
+      assert(!UI.overlay.classList.contains('show'), 'overlay se oculta al reiniciar');
+      assert(UI.overlayPlay.style.display==='none' && UI.overlayNext.style.display==='none', 'botones del overlay ocultos al reiniciar');
+    }catch(e){ assert(false, 'reinicio no ocultó overlay/botones'); }
+
+    // T12: nextRound limpia overlay/botones antes de nueva ronda
+    try{
+      UI.overlay.classList.add('show'); UI.overlayNext.style.display='inline-block';
+      nextRound();
+      assert(!UI.overlay.classList.contains('show') && UI.overlayNext.style.display==='none', 'nextRound oculta overlay y botón Siguiente');
+    }catch(e){ assert(false, 'nextRound no ocultó overlay/botones'); }
+
+    UI.testsStatus.textContent = fails ? `❌ ${fails}` : '✅ OK';
+  }
+  window.addEventListener('load', runTests);
+  </script>
+</body>
+</html>
